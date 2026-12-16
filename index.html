@@ -183,13 +183,13 @@ nav{gap:1.08vw}
 <div><div class="row"><span>街坊基本模数</span><strong>100 m</strong></div><div class="row"><span>道路红线内用地</span><strong>28.3 ha</strong></div><div class="row"><span>公园、口袋公园与滨河绿地</span><strong>12.7 ha</strong></div></div>
 <p class="note">规划不设私人停车位，公交、货运与应急车辆仍可进入街区，慢行街保留共享通行带。</p></aside></main>
 <footer hidden><span class="mark" id="netKey"></span><span>全场平面　/　北向上　/　规划范围宽 1 km</span></footer>
-<main id="rail" hidden><figure class="photo"><canvas id="split" width="1760" height="1200" aria-label="30 度斜轴测分层爆炸图，地面门厅、站厅、地铁、快线依次向下"></canvas><img hidden id="trainImg" alt="站前地下换乘系统分层模型"></figure>
+<main id="rail" hidden><figure class="photo"><canvas id="split" width="1400" height="1350" aria-label="真正 30 度平面斜轴测分层爆炸图，地面门厅、站厅、地铁、快线依次向下"></canvas><img hidden id="trainImg" alt="站前地下换乘系统分层模型"></figure>
 <aside><h1>两线<br>分层换乘</h1>
 <div class="options" id="levels"><button>站段分解</button><button>站厅</button><button>地铁</button><button>快线</button></div>
 <div id="splitRow"><button class="primary" id="splitToggle">合拢</button><input type="range" min="0" max="100" value="100" id="splitAmount" aria-label="分层展开程度"></div><p class="intro" id="railText"></p>
 <div><div class="row"><span>地面　站前门厅屋盖</span><strong>56 × 32 m</strong></div><div class="row"><span>B1　换乘站厅</span><strong>−4.00 m</strong></div><div class="row"><span>B2　东西向地铁</span><strong>−11.00 m</strong></div><div class="row"><span>B3　南北向区域快线</span><strong>−18.00 m</strong></div></div>
 <p class="note">南侧下沉广场的薄顶下设市集与过桥休息处，中央草坪西侧的三片屋顶为活动廊。轨交入口仅设于站前广场的光伏屋盖之下。</p></aside></main>
-<footer hidden><span>地下站段概念模型　/　虚线对齐梯口与电梯井</span><span>站台、楼梯与电梯尺度为概念设定，未经客流与疏散计算</span></footer>
+<footer hidden><span>30° 平面斜轴测　/　水平两轴等长正交　/　Z 轴系数 0.85</span><span>站台、楼梯与电梯尺度为概念设定，未经客流与疏散计算</span></footer>
 <main id="streets" hidden>
 <figure><div class="views" id="comparison"><div class="pair"><b>E2　原首层</b><div id="prev" class="panel"></div></div><div class="pair"><b>E3　增加穿巷与门前廊</b><div id="next" class="panel"></div></div></div><div class="panel" id="large" hidden></div></figure>
 <aside><h1>穿巷与<br>首层界面</h1>
@@ -537,48 +537,58 @@ bind('layers',i=>{
  by('netText').textContent=['区域快线南北向穿越公园地下，东西向地铁在站前广场下方与之交会。六座塔楼围绕站口布置，公园南端向河岸敞开。','两纵一横的公交与服务街承担跨区通行。慢行街深入街坊，林荫街沿公园两侧和河岸布置，兼顾短程通行与雨水行泄。','站前广场向南连接中央公园，绿桥将步行与骑行延续至对岸。四座口袋公园嵌入两侧街坊，供居民就近休憩。'][i];
  by('netKey').textContent=['地下轨道与站体　/　黑点为换乘中心','深红 林荫街　浅红 慢行街　黑 公交与服务街','广场、公园与跨河桥梁'][i]
 });
-const separation=[{"name": "G", "at": 30, "top": -20.799999999999997, "height": 33.5, "guides": [[101.86750277572207, 9.85], [127.86750277572207, 9.85], [119.3328107651737, 0.34375000000000044], [143.33281076517372, 0.34375000000000044]]}, {"name": "B1", "at": 83, "top": -8.399999999999999, "height": 22.7, "guides": [[95.0, 11.0], [155.0, 11.0], [107.0, 11.0], [143.0, 11.0]]}, {"name": "B2", "at": 132, "top": 3.5999999999999943, "height": 17.0, "guides": [[122.5, 18.0], [128.0, 18.0]]}, {"name": "B3", "at": 201, "top": -25.299999999999997, "height": 90.0}],drawPlate=by('split'),ctx=drawPlate.getContext('2d');
-let splitFrame;
-const pieces=separation.map((p,i)=>{const im=new Image();im.src=assets[7+i];return im});
-function split(t){
- const pos=separation.map(p=>115+(p.at-115)*t);
- const scale=Math.min(6.55,1110/(pos[3]-pos[0]+95)),oy=600-scale*(pos[0]+pos[3]+22)/2;
- ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1760,1200);
- ctx.setTransform(scale,0,0,scale,920-125*scale,oy);
- ctx.strokeStyle='#777';ctx.lineWidth=.41;ctx.setLineDash([1.8,1.65]);
- if(t>0)for(let j=0;j<3;j++)for(const [x,y] of separation[j].guides){
-   ctx.beginPath();ctx.moveTo(x,pos[j]+y);ctx.lineTo(x,pos[j+1]+y);ctx.stroke()
+
+const separation=[{"name": "G", "asset": "30deg_G.png", "solo": "30deg_\u9010\u5c42_G.png", "x": -104.26279441628826, "width": 208.52558883257652, "y": -64.11393197988838, "height": 121.67709490099041, "offset": 0.0, "guides": [[[-20.2583302491977, 6.304707268119898], [-20.2583302491977, 12.488457268119898]], [[2.258330249197704, 19.304707268119895], [2.258330249197704, 25.488457268119895]], [[-4.767304845413265, -18.526535792574936], [-4.767304845413265, -12.342785792574935]], [[16.017304845413264, -6.526535792574936], [16.017304845413264, -0.34278579257493647]]]}, {"name": "B1", "asset": "30deg_B1.png", "solo": "30deg_\u9010\u5c42_B1.png", "x": -104.26279441628826, "width": 208.52558883257652, "y": -52.84871130596428, "height": 113.00742261192855, "offset": 122.4118742270663, "guides": [[[-25.98076211353316, -11.599999999999998], [-25.98076211353316, -5.649999999999999]], [[25.98076211353316, 18.4], [25.98076211353316, 24.349999999999998]], [[-15.588457268119896, -5.599999999999998], [-15.588457268119896, 0.35000000000000153]], [[15.588457268119896, 12.399999999999999], [15.588457268119896, 18.349999999999998]]]}, {"name": "B2", "asset": "30deg_B2.png", "solo": "30deg_\u9010\u5c42_B2.png", "x": -104.26279441628826, "width": 208.52558883257652, "y": -58.41435565298213, "height": 138.75871130596425, "offset": 252.9849411860127, "guides": [[[-2.165063509461097, 8.1], [-2.165063509461097, 14.05]], [[2.598076211353316, 10.85], [2.598076211353316, 16.8]]]}, {"name": "B3", "asset": "30deg_B3.png", "solo": "30deg_\u9010\u5c42_B3.png", "x": -104.26279441628826, "width": 208.52558883257652, "y": -109.25342951089922, "height": 252.33685902179843, "offset": 454.5827263498941, "guides": []}],drawPlate=by('split'),ctx=drawPlate.getContext('2d');
+let splitFrame,splitT=1;
+const pieces=["./41c08b8b7cd10235.png", "./cb4889dadba9116a.png", "./b81ffa5cb7cd3ed3.png", "./78632f5bb3210542.png"].map(src=>{const im=new Image();im.src=src;return im});
+const stationSolo=["./9b38eeafc5d22508.png", "./3eacae4f9da09df4.png", "./648d8056b0c98538.png", "./999596d43a2020c6.png"];
+function split(t) {
+ splitT=t;
+ const pos=separation.map(p=>p.offset*t),xl=separation[0].x,xr=xl+separation[0].width;
+ const lo=Math.min(...separation.map((p,j)=>p.y+pos[j])),hi=Math.max(...separation.map((p,j)=>p.y+p.height+pos[j]));
+ const W=1400,H=1350,fullLo=Math.min(...separation.map(p=>p.y+p.offset)),fullHi=Math.max(...separation.map(p=>p.y+p.height+p.offset)),k=Math.min(7.2,(W-425)/(xr-xl),(H-102)/(fullHi-fullLo));
+ const x0=855-k*(xl+xr)/2,y0=675-k*(hi+lo)/2;
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
+ ctx.setTransform(k,0,0,k,x0,y0);
+ if(t>.02) {
+  ctx.strokeStyle='#666';ctx.lineWidth=.48;ctx.setLineDash([1.6,1.35]);
+  for(let j=0;j<3;j++)for(const [a,b] of separation[j].guides){
+   ctx.beginPath();ctx.moveTo(a[0],pos[j]+a[1]);ctx.lineTo(b[0],pos[j+1]+b[1]);ctx.stroke()
+  }
  }
  ctx.setLineDash([]);
  for(let j=3;j>=0;j--){
-  const p=separation[j];
-  if(pieces[j].complete&&pieces[j].naturalWidth)ctx.drawImage(pieces[j],0,pos[j]+p.top,250,p.height);
+  const p=separation[j],i=pieces[j];
+  if(i.complete&&i.naturalWidth)ctx.drawImage(i,p.x,p.y+pos[j],p.width,p.height)
  }
- ctx.setTransform(1,0,0,1,0,0);ctx.lineWidth=1.8;
- if(t>.66){
-  ctx.globalAlpha=Math.min(1,(t-.66)*4);ctx.fillStyle='#111';
+ ctx.setTransform(1,0,0,1,0,0);
+ if(t>.4){
+  ctx.globalAlpha=Math.min(1,(t-.4)*4);ctx.fillStyle='#111';ctx.strokeStyle='#111';ctx.lineWidth=1.15;
   separation.forEach((p,j)=>{
-    const y=oy+scale*(pos[j]+[-5,1,10,17][j]);
-    ctx.font='800 49px Cabinet';ctx.fillText(p.name,40,y);
-    ctx.font='700 31px Cabinet,Han';ctx.fillText(['地面门厅','换乘站厅','东西向地铁','南北向快线'][j],136,y-3);
-    ctx.beginPath();ctx.moveTo(40,y+17);ctx.lineTo(920-scale*[71,73,121,28][j],y+17);ctx.stroke()
-  });ctx.globalAlpha=1
+   const y=y0+k*(pos[j]+p.y+p.height*.49);
+   ctx.font='800 39px Cabinet';ctx.fillText(p.name,28,y);
+   ctx.font='700 28px Cabinet,Han';ctx.fillText(['地面门厅','换乘站厅','东西向地铁','南北向快线'][j],128,y-4);
+   ctx.beginPath();ctx.moveTo(28,y+13);ctx.lineTo(304,y+13);ctx.stroke()
+  });ctx.globalAlpha=1;
  }
+ ctx.save();ctx.translate(93,H-125);ctx.lineWidth=2.8;ctx.strokeStyle='#555';ctx.fillStyle='#555';ctx.font='700 24px Cabinet';
+ for(const [lab,x,y] of [['X',61,35],['Y',35,-61],['Z',0,-68]]){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(x,y);ctx.stroke();ctx.fillText(lab,x+7,y+6)}
+ ctx.strokeStyle='#f45c58';ctx.beginPath();ctx.arc(0,0,24,0,Math.PI/6);ctx.stroke();ctx.fillStyle='#111';ctx.fillText('30°',55,10);ctx.restore();
  by('splitToggle').textContent=t>.5?'合拢':'展开';
- by('splitAmount').value=Math.round(t*100);
+ by('splitAmount').value=Math.round(t*100)
 }
 by('splitAmount').oninput=e=>{cancelAnimationFrame(splitFrame);split(+e.target.value/100)};
 by('splitToggle').onclick=()=>{
- cancelAnimationFrame(splitFrame);let from=+by('splitAmount').value/100,to=from>.5?0:1,start=performance.now();
- function frame(now){const k=Math.min(1,(now-start)/1100);split(from+(to-from)*k*k*(3-2*k));if(k<1)splitFrame=requestAnimationFrame(frame)}
+ cancelAnimationFrame(splitFrame);const from=splitT,to=from>.5?0:1,start=performance.now();
+ function frame(now){const k=Math.min(1,(now-start)/1000);split(from+(to-from)*k*k*(3-2*k));if(k<1)splitFrame=requestAnimationFrame(frame)}
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)split(to);else splitFrame=requestAnimationFrame(frame)
 };
 Promise.all([...pieces.map(p=>p.decode()),document.fonts.ready]).then(()=>split(1));
 bind('levels',i=>{
  by('split').hidden=by('splitRow').hidden=i!==0;
  by('trainImg').hidden=i===0;
- by('trainImg').src=assets[i];
- by('railText').textContent=['乘客由地面门厅下至站厅，过闸后进入地铁站台，站台中段的楼梯与电梯通向下一层快线站台。拖动滑块可查看各层衔接关系。','站厅位于站前广场下方，南侧楼梯与北侧电梯接入大厅，两组闸机之后分东西两端下至地铁站台。','东西向双轨之间为 132 × 16 m 的岛式站台，六节编组列车停靠北侧，站台中段的楼梯与电梯通往快线。','南北向区域快线设 176 × 16 m 岛式站台，八节编组列车停靠东侧。此视图旋转 90°，沿站台长边展示。'][i]
+ if(i)by('trainImg').src=stationSolo[i];
+ by('railText').textContent=['乘客由地面门厅下至站厅，过闸后进入地铁站台，站台中段的楼梯与电梯通向下一层快线站台。拖动滑块只改变沿 Z 轴的分层间距，平面位置、投影方向和各层之间的比例保持一致。','站厅位于站前广场下方，南侧楼梯与北侧电梯接入大厅，两组闸机之后分东西两端下至地铁站台。','东西向双轨之间为 132 × 16 m 的岛式站台，六节编组列车停靠北侧，站台中段的楼梯与电梯通往快线。','南北向区域快线设 176 × 16 m 岛式站台，八节编组列车停靠东侧。与其他站层使用同一投影轴，保留原线路方向。'][i]
 });
 const row=(a,b)=>'<div class="row"><span>'+a+'</span><strong>'+b+'</strong></div>';
 bind('versions',i=>{
