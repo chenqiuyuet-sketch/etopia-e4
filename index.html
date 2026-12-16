@@ -4,9 +4,9 @@
 @font-face{font-family:Cabinet;font-weight:500;src:url(./4a60d034fcfec4ef.woff2)}
 @font-face{font-family:Cabinet;font-weight:700;src:url(./78ea5355c4dad639.woff2)}
 @font-face{font-family:Cabinet;font-weight:800;src:url(./90122344ba2c64a8.woff2)}
-@font-face{font-family:Han;font-weight:400;src:url(./1abcda1317615c88.woff2)}
-@font-face{font-family:Han;font-weight:500;src:url(./43287432a7869226.woff2)}
-@font-face{font-family:Han;font-weight:700;src:url(./afb16d7298787d79.woff2)}
+@font-face{font-family:Han;font-weight:400;src:url(./han400-r2.woff2)}
+@font-face{font-family:Han;font-weight:500;src:url(./han500-r2.woff2)}
+@font-face{font-family:Han;font-weight:700;src:url(./han700-r2.woff2)}
 
 *{box-sizing:border-box}html{font:clamp(1rem,1.25vw,2rem)/1.4 Cabinet,Han,sans-serif;color:#111;--red:#f45c58}
 body{margin:0;padding:0 3.75vw}header,nav,button,.row,footer,.options,.stats,.controls{display:flex;align-items:center}
@@ -98,7 +98,7 @@ footer{min-height:8.5vh;gap:1.3rem;line-height:1.35}
 #master{width:100%;height:100%;object-fit:contain}
 #network .options{gap:1rem}
 nav{gap:1.08vw}
-@media(max-width:900px),(max-aspect-ratio:6/5){#systems h1{font-size:2rem}#cityStack{height:72vw}#master{height:auto}nav{gap:.2rem 1.1rem}#network .options{gap:.65rem}#spotCaption{font-size:.75rem}}#master{cursor:zoom-in}#master.zoomed{cursor:zoom-out;transform:scale(2.65)}#systemChoice button{min-height:1.7rem}</style>
+@media(max-width:900px),(max-aspect-ratio:6/5){#systems h1{font-size:2rem}#cityStack{height:72vw}#master{height:auto}nav{gap:.2rem 1.1rem}#network .options{gap:.65rem}#spotCaption{font-size:.75rem}}#master{cursor:zoom-in}#master.zoomed{cursor:zoom-out;transform:scale(2.65)}#systemChoice button{min-height:1.7rem}@media (min-width:901px) and (min-aspect-ratio:6/5){#vision h1{font-size:min(3.9vw,6.4vh);line-height:1.2}#vision .ruleline{grid-template-columns:5% 19% 37% 1fr;padding:1.3vh 0}#vision .ruleline p{font-size:min(1.04rem,2.05vh);line-height:1.5}#vision .ruleline strong{font-size:min(1.42rem,2.7vh)}#vision .ruleline .num{font-size:min(2.05rem,3.8vh)}}</style>
 <header><b>ETOPIA</b><nav id="tabs"><button>总览</button><button>设计依据</button><button id="siteTab">全场爆炸图</button><button>总平面</button><button>轨交换乘</button><button id="streetTab">街巷</button><button>立体公园</button><button>屋面</button><button id="waterTab">雨洪广场</button><button>滨河</button><button>结论</button></nav><button id="full">全屏 ↗</button></header>
 <main id="hero"><figure><img src="./e415624c9703da1a.png" alt="全区斜轴测，站前六塔、中央公园和南侧河道"></figure>
 <aside><span class="overline mark">生态城市设计　/　个人 Etopia</span>
