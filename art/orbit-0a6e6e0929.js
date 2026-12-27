@@ -11,12 +11,23 @@
     river: {eye:[.31,-1,.50], target:[502,127,9], zoom:3.2},
     school: {eye:[-.48,-1,.47], target:[828,365,13], zoom:3.5}
   };
+
+  function drawingView(atlas){
+    if(!Number.isFinite(atlas?.degrees)||!Number.isFinite(atlas?.scale)||atlas.scale<=0||!Array.isArray(atlas.layers))return null;
+    const vertical=new Map(atlas.layers.map(layer=>[layer?.key,layer?.origin?.[1]]));
+    if(!names.every(name=>Number.isFinite(vertical.get(name))))return null;
+    const baseline=vertical.get('streets');
+    const offsets=Object.fromEntries(names.map(name=>[name,(baseline-vertical.get(name))/atlas.scale]));
+    offsets.stagewater=offsets.rain;
+    return {azimuth:atlas.degrees*Math.PI/180,offsets};
+  }
+
   const vertex = `#version 300 es
   precision highp float;
   layout(location=0) in ivec4 samplePoint;
   uniform mat3 camera;
   uniform vec3 pivot;
-  uniform vec2 magnification,pan;
+  uniform vec2 magnification,pan,depthRange;
   uniform float unit, layerZ, waterZ;
   uniform bool isWater;
   uniform vec3 palette[64];
@@ -30,7 +41,7 @@
     xyz.z+=layerZ;
     local=camera*(xyz-pivot);
     paper=palette[samplePoint.w];
-    gl_Position=vec4(local.xy*magnification+pan,-local.z/1600.,1.);
+    gl_Position=vec4(local.xy*magnification+pan,(depthRange.x-local.z)/depthRange.y,1.);
   }`;
   const material = `#version 300 es
   precision highp float;
@@ -39,14 +50,16 @@
   flat in vec3 paper;
   uniform mat3 camera;
   uniform bool isWater;
-  uniform float waterZ;
+  uniform float waterZ,cameraStretch;
   layout(location=0) out vec4 tone;
   layout(location=1) out vec4 normal;
   void main(){
     if(isWater && floorZ>=waterZ-.003) discard;
     vec3 n=normalize(cross(dFdx(local),dFdy(local)));
-    float sky=max(0.,dot(n,camera[2]));
-    float key=.5+.5*dot(n,vec3(-.55,.77,.32));
+    vec3 stretch=vec3(1.,cameraStretch,cameraStretch);
+    vec3 lightingNormal=normalize(n*stretch);
+    float sky=max(0.,dot(lightingNormal,camera[2]/stretch));
+    float key=.5+.5*dot(lightingNormal,vec3(-.55,.77,.32));
     float gray=dot(paper,vec3(.2126,.7152,.0722));
     vec3 tint=isWater?paper:mix(vec3(gray),paper,.58);
     float light=mix(.76,.998,.57*sky+.43*key);
@@ -59,7 +72,7 @@
   precision highp float;
   precision highp sampler2D;
   uniform sampler2D modelMap,normalMap,depthMap;
-  uniform vec2 texel;
+  uniform vec2 texel,depthRange;
   uniform float modelUnits, stroke;
   out vec4 shaded;
   const vec2 dir[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),
@@ -86,7 +99,7 @@
       vec2 q=p+texel*dir[i];
       vec4 next=texture(modelMap,q);
       vec4 norm=texture(normalMap,q);
-      float depthDelta=(texture(depthMap,q).r-here)*3200./modelUnits;
+      float depthDelta=(texture(depthMap,q).r-here)*(2.*depthRange.y)/modelUnits;
       float delta=abs(depthDelta*nz-dot(n,dir[i]));
       float hard=max(smoothstep(.17,.51,length(m.rg-norm.rg)),smoothstep(1.00,2.7,delta));
       inner=max(inner,max(hard*next.a,1.-next.a));
@@ -98,8 +111,11 @@
     const data=atob(rec.data);
     const bytes=new Uint8Array(data.length);
     for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i);
-    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    return new Response(stream).arrayBuffer().then(buffer=>{
+    const unpack=window.etopiaUnpack9
+      ?window.etopiaUnpack9(bytes).then(u=>u.byteOffset===0&&u.byteLength===u.buffer.byteLength
+         ?u.buffer:u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength))
+      :new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    return unpack.then(buffer=>{
       const vb=rec.n*8;
       if(buffer.byteLength!==vb+rec.triangles*12)throw Error('Etopia model stream has an invalid length');
       const vertices=new Int16Array(buffer,0,rec.n*4);
@@ -123,10 +139,6 @@
 
   function lerp(a,b,t){return a+(b-a)*t;}
   function clamp(x,a,b){return Math.min(b,Math.max(a,x));}
-  function mul(A,x,y,z){
-    return [A[0]*x+A[3]*y+A[6]*z,A[1]*x+A[4]*y+A[7]*z];
-  }
-
   window.mountEtopia9=(container, options={})=>{
     if(!container || typeof container.append!=='function')throw TypeError('A sized viewer container is required');
     const canvas=document.createElement('canvas');
@@ -139,6 +151,7 @@
     let az=0,el=0,zoom=1,dx=0,dy=0,cameraType='overview',focus=[0,0,54];
     let spread=options.exploded?1:0,targetSpread=spread;
     let level=null;
+    const axon=drawingView(options.axon);
     const active=new Set(names);
     const pressed=new Map();
     const batches=new Map();
@@ -208,24 +221,53 @@
       });
     }
     function basis(){
+      const a=Math.cos(az),b=Math.sin(az);
+      if(cameraType==='oblique'){
+        // The paper view uses upward screen Y and the Rhino drawing's depth sign.
+        return [a,b,-b, -b,a,-a, 0,1,1];
+      }
       // A lower look angle keeps the five full-site plates separate.
       const incline=el-(cameraType==='overview'?.351:0)*Math.min(1,spread);
-      const a=Math.cos(az),b=Math.sin(az),c=Math.cos(incline),d=Math.sin(incline);
+      const c=Math.cos(incline),d=Math.sin(incline);
       return [a,-b*d,b*c, b,a*d,-a*c, 0,c,d];
     }
-    function extent(matrix){
+    function layerZ(name){
+      const rise=cameraType==='oblique'?axon.offsets[name]:offsets[name];
+      return rise*spread;
+    }
+    function drawLayers(){
+      const layers=cameraType==='oblique'?names.filter(name=>active.has(name)):[...active];
+      if(level!==null&&active.has('rain'))layers.push('stagewater');
+      return layers;
+    }
+    function frame(A,W,H){
+      const oblique=cameraType==='oblique';
       let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
-      for(const name of active){
+      let far=Infinity,near=-Infinity;
+      // Keep the paper registration fixed when a drawing layer is hidden.
+      for(const name of oblique?names:active){
         const batch=batches.get(name);
         if(!batch)continue;
         const [a,b]=batch.box;
+        const rise=layerZ(name);
         for(const x of [a[0],b[0]])for(const y of [a[1],b[1]])for(const z of [a[2],b[2]]){
-          const [X,Y]=mul(matrix,x-focus[0],y-focus[1],z-focus[2]+offsets[name]*spread);
+          const u=x-focus[0],v=y-focus[1],w=z-focus[2]+rise;
+          const X=A[0]*u+A[3]*v,Y=A[1]*u+A[4]*v+A[7]*w;
           left=Math.min(left,X);right=Math.max(right,X);
           low=Math.min(low,Y);high=Math.max(high,Y);
+          if(oblique){
+            const Z=A[2]*u+A[5]*v+A[8]*w;
+            far=Math.min(far,Z);near=Math.max(near,Z);
+          }
         }
       }
-      return [Math.max(1,right-left),Math.max(1,high-low),(left+right)/2,(low+high)/2];
+      const scale=.91*zoom*Math.min(W/Math.max(1,right-left),H/Math.max(1,high-low));
+      const centered=cameraType==='overview'||targetSpread!==0;
+      const center=oblique?1:(centered?(.6+.4*spread):0);
+      const panX=dx-center*(left+right)*.5*scale/W;
+      const panY=dy-center*(low+high)*.5*scale/H;
+      const depth=oblique?[(near+far)*.5,Math.max(1,(near-far)*.5)+10]:[0,1600];
+      return {scale,panX,panY,depth,stretch:oblique?Math.SQRT2:1};
     }
     // Same readback and camera as the accelerated viewer. A scan converter
     // keeps orbit, occlusion and the five layers available without WebGL.
@@ -241,17 +283,17 @@
       const {pixels,color,depth,slopeX,slopeY}=raster;
       color.fill(0xfff8fafb);depth.fill(-1e8);
       if(!active.size){ctx.putImageData(pixels,0,0);return}
-      const A=basis(),[ew,eh,cx,cy]=extent(A),s=.91*zoom*Math.min(W/ew,H/eh);
-      const centered=cameraType==='overview'||targetSpread!==0;
-      const left=W*(.5+dx)-(centered?(.6+.4*spread)*cx*s:0), top=H*(.5-dy)+(centered?(.6+.4*spread)*cy*s:0);
+      const A=basis(),{scale:s,panX,panY,stretch}=frame(A,W,H);
+      const oblique=cameraType==='oblique';
+      const left=W*(.5+panX),top=H*(.5-panY);
       const unit=1/model.quantize;
       const tones=model.materials.map(([r,g,b])=>{
         const grey=(.2126*r+.7152*g+.0722*b)*.42;
         return [grey+.58*r,grey+.58*g,grey+.58*b];
       });
-      for(const name of [...active,...(level!==null&&active.has('rain')?['stagewater']:[])]){
+      for(const name of drawLayers()){
         const {vertices:V,indices:J}=batches.get(name);
-        const Z=offsets[name]*spread-focus[2], water=name==='stagewater';
+        const Z=layerZ(name)-focus[2], water=name==='stagewater';
         if(scratch.length<V.length)scratch=new Float32Array(V.length);
         const P=scratch;
         for(let i=0;i<V.length;i+=4){
@@ -275,7 +317,10 @@
           const inv=1/det,za=P[i+2],zb=P[k+2]-za,zc=P[l+2]-za;
           const gx=(zb*t-zc*v)*inv,gy=(zc*u-zb*r)*inv;
           const nz=1/Math.sqrt(1+gx*gx+gy*gy),nx=-gx*nz,ny=gy*nz;
-          const light=.77+.225*(.57*Math.max(0,A[7]*ny+A[8]*nz)+.43*(.5+.5*(-.55*nx+.77*ny+.32*nz)));
+          const lightNorm=oblique?1/Math.sqrt(2-nx*nx):1;
+          const sky=Math.max(0,(A[7]*ny+A[8]*nz)*lightNorm);
+          const key=(-.55*nx+(.77*ny+.32*nz)*stretch)*lightNorm;
+          const light=.77+.225*(.57*sky+.43*(.5+.5*key));
           const m=water?model.materials[V[i+3]]:tones[V[i+3]];
           const c=0xff000000|(m[0]*light)|((m[1]*light)<<8)|((m[2]*light)<<16);
           const f0=P[i+3],f1=P[k+3]-f0,f2=P[l+3]-f0;
@@ -355,19 +400,19 @@
       gl.enable(gl.DEPTH_TEST);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       if(active.size){
         const matrix=basis();
-        const [ew,eh,cx,cy]=extent(matrix);
-        const scale=.91*zoom*Math.min(W/ew,H/eh);
-        const at=(cameraType==='overview'||targetSpread!==0)?[(.6+.4*spread)*cx,(.6+.4*spread)*cy]:[0,0];
+        const {scale,panX,panY,depth,stretch}=frame(matrix,W,H);
         gl.useProgram(modelShader.p);
         const u=modelShader.uniform;
         gl.uniformMatrix3fv(u.camera,false,matrix);gl.uniform3fv(u.pivot,focus);
         gl.uniform2f(u.magnification,2*scale/W,2*scale/H);
-        gl.uniform2f(u.pan,2*(dx-at[0]*scale/W),2*(dy-at[1]*scale/H));
+        gl.uniform2f(u.pan,2*panX,2*panY);
+        gl.uniform2f(u.depthRange,...depth);
+        gl.uniform1f(u.cameraStretch,stretch);
         gl.uniform1f(u.unit,1/model.quantize);
         gl.uniform1f(u.waterZ,level??0);
-        for(const name of [...active,...(level!==null&&active.has('rain')?['stagewater']:[])]){
+        for(const name of drawLayers()){
           const b=batches.get(name);
-          gl.uniform1f(u.layerZ,offsets[name]*spread);
+          gl.uniform1f(u.layerZ,layerZ(name));
           gl.uniform1i(u.isWater,name==='stagewater'?1:0);
           gl.bindVertexArray(b.vao);
           gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_INT,0);
@@ -376,6 +421,7 @@
         gl.disable(gl.DEPTH_TEST);gl.useProgram(edgeShader.p);
         const q=edgeShader.uniform;
         gl.uniform2f(q.texel,1/W,1/H);
+        gl.uniform2f(q.depthRange,...depth);
         gl.uniform1f(q.modelUnits,1/scale);
         gl.uniform1f(q.stroke,Math.max(1.25,pixel*1.6));
         gl.drawArrays(gl.TRIANGLES,0,3);
@@ -393,18 +439,26 @@
       gestureTimer=setTimeout(()=>{preview=false;update();},138);update();
     }
     function reset(){
-      const preset=presets[cameraType];
-      const [x,y,z]=preset.eye;
-      az=Math.atan2(x,-y);el=Math.atan2(z,Math.hypot(x,y));
-      focus=[preset.target[0]-500,preset.target[1]-500,preset.target[2]];
-      dx=0;dy=0;zoom=preset.zoom;update();
+      if(cameraType==='oblique'){
+        az=axon.azimuth;focus=[0,0,0];zoom=1;
+      }else{
+        const preset=presets[cameraType];
+        const [x,y,z]=preset.eye;
+        az=Math.atan2(x,-y);el=Math.atan2(z,Math.hypot(x,y));
+        focus=[preset.target[0]-500,preset.target[1]-500,preset.target[2]];
+        zoom=preset.zoom;
+      }
+      dx=0;dy=0;update();
     }
     function setView(view){
-      if(!Object.hasOwn(presets,view))return false;
+      if(view==='oblique'){
+        if(!axon)return false;
+        spread=Math.min(spread,1);targetSpread=Math.min(targetSpread,1);
+      }else if(!Object.prototype.hasOwnProperty.call(presets,view))return false;
       cameraType=view;reset();return true;
     }
     function setSeparation(value){
-      targetSpread=clamp(Number.isFinite(value)?value:0,0,1.4);last=0;update();
+      targetSpread=clamp(Number.isFinite(value)?value:0,0,cameraType==='oblique'?1:1.4);last=0;update();
     }
     function setExploded(value){setSeparation(value?1:0);}
     function setLayer(name,visible){
@@ -441,7 +495,11 @@
         const a=gesture();pressed.set(e.pointerId,e);const b=gesture();
         if(pressed.size===2)magnify(b.d/a.d,a,b);
         else if(e.shiftKey||e.buttons===2||e.buttons===4)magnify(1,a,b);
-        else{az-=(b.x-a.x)*.008;el=clamp(el+(b.y-a.y)*.006,-.18,Math.PI/2-.012);move();}
+        else{
+          az-=(b.x-a.x)*.008;
+          if(cameraType!=='oblique')el=clamp(el+(b.y-a.y)*.006,-.18,Math.PI/2-.012);
+          move();
+        }
       });
       for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(type,e=>{
         pressed.delete(e.pointerId);if(!pressed.size)canvas.style.cursor='grab';
@@ -459,15 +517,16 @@
         if(e.key==='Home')reset();
         else if(e.key==='ArrowLeft')az-=.13;
         else if(e.key==='ArrowRight')az+=.13;
-        else if(e.key==='ArrowUp')el=clamp(el+.09,-.18,Math.PI/2-.012);
-        else if(e.key==='ArrowDown')el=clamp(el-.09,-.18,Math.PI/2-.012);
+        else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+          if(cameraType!=='oblique')el=clamp(el+(e.key==='ArrowUp'?.09:-.09),-.18,Math.PI/2-.012);
+        }
         else zoom=clamp(zoom*(e.key==='-'?.85:1.17),.29,13);
         move();
       });
     }
     ready=(async ()=>{
       if(!model)throw Error('Etopia geometry is missing. Load orbit9.bundle.js.');
-      if(typeof DecompressionStream!=='function')throw Error('This browser cannot decode the offline Etopia geometry');
+      if(!window.etopiaUnpack9&&typeof DecompressionStream!=='function')throw Error('This browser cannot decode the offline Etopia geometry');
       if(options.software){
         ctx=canvas.getContext('2d',{alpha:false});
         if(!ctx)throw Error('2D drawing context unavailable');
